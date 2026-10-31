@@ -1,0 +1,871 @@
+<meta charset="utf-8">
+<title>抚平号 Q-01</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@600&display=swap">
+<style>
+/* Layout: full-bleed WebGL stage + right-hand instrument panel (bottom sheet on phones). Single deliberate dark look. */
+:root{
+  --void:#04060a; --panel:#0a0e13; --line:#1b232c; --ink:#d6dce2; --mute:#7c8994; --ice:#8cd9ff; --warm:#ffe9cc;
+  --f-display:"Noto Serif SC","Songti SC","STSong",serif;
+  --f-body:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--void);color:var(--ink);font-family:var(--f-body);padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px));overflow:hidden}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--void)}
+#stage canvas{display:block}
+.labels{position:absolute;inset:0;pointer-events:none}
+.lb{font:500 11px/1.25 var(--f-mono);color:var(--ink);background:rgba(6,9,13,.72);border:1px solid rgba(140,217,255,.28);padding:3px 7px 4px;white-space:nowrap;transform:translateY(-14px)}
+.lb b{color:var(--ice);font-weight:500;margin-right:6px}
+.lb small{display:block;color:var(--mute);font-size:10px;margin-top:1px}
+.lb.ref{border-color:rgba(255,233,204,.35)} .lb.ref b{color:var(--warm)}
+
+.id{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));left:max(18px,env(safe-area-inset-left,0px));pointer-events:none}
+.eyebrow{font:400 10px/1 var(--f-mono);letter-spacing:.22em;color:var(--mute);text-transform:uppercase}
+.id h1{font:600 30px/1.1 var(--f-display);margin:8px 0 4px;letter-spacing:.12em;color:#eef2f5}
+.code{font:400 11px/1 var(--f-mono);letter-spacing:.16em;color:var(--ice)}
+
+.hud{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;font:400 11px/1.3 var(--f-mono);color:var(--mute);pointer-events:none}
+.hud #viewName{color:var(--ink);letter-spacing:.08em}
+.scalebar{display:flex;align-items:center;gap:8px}
+.scalebar i{display:block;height:6px;border:1px solid var(--ink);border-top:0}
+.legend-tip{color:var(--mute)}
+
+#panel{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding-top:env(safe-area-inset-top,0px)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;color:var(--mute);font:500 13px/1 var(--f-body);padding:15px 0 13px;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.1em}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ice)}
+.tabs button:focus-visible,.vbtn:focus-visible,.xbtn:focus-visible,.sw input:focus-visible+span{outline:1px solid var(--ice);outline-offset:2px}
+.pane{flex:1;overflow-y:auto;padding:18px 18px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:22px}
+.pane h2{font:500 10px/1 var(--f-mono);letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin:0 0 10px}
+.views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vbtn{background:#0e141a;border:1px solid var(--line);color:var(--ink);font:500 12px/1.2 var(--f-body);padding:10px 6px 9px;cursor:pointer;text-align:left}
+.vbtn small{display:block;font:400 10px/1 var(--f-mono);color:var(--mute);margin-top:5px;letter-spacing:.06em}
+.vbtn:hover{border-color:#2c3a47}
+.vbtn[aria-pressed="true"]{border-color:var(--ice);background:#0f1b24}
+.toggles{display:flex;flex-direction:column;gap:2px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+.sw em{display:block;font-style:normal;color:var(--mute);font-size:11px;margin-top:2px}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw span{flex:none;width:34px;height:18px;border:1px solid #33414e;position:relative;transition:background .2s,border-color .2s}
+.sw span::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;background:var(--mute);transition:transform .2s,background .2s}
+.sw input:checked+span{border-color:var(--ice);background:#0f2230}
+.sw input:checked+span::after{transform:translateX(16px);background:var(--ice)}
+.xrow{display:flex;gap:6px;flex-wrap:wrap}
+.xbtn{flex:1 1 140px;background:none;border:1px solid #33414e;color:var(--ink);font:500 12px/1 var(--f-body);padding:11px 10px;cursor:pointer}
+.xbtn:hover:not(:disabled){border-color:var(--ice)}
+.xbtn:disabled{opacity:.45;cursor:default}
+.status{font:400 11px/1.4 var(--f-mono);color:var(--mute);min-height:1.4em;margin-top:8px}
+
+.prose{font-size:13px;line-height:1.75;color:#c3cbd2;max-width:62ch}
+.prose p{margin:0 0 10px}
+.prose strong{color:var(--ink);font-weight:600}
+.fc{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.fc li{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding-left:12px;border-left:1px solid #2a3642;font-size:12.5px;line-height:1.6}
+.fc .f{color:var(--mute)}
+.fc .c{color:var(--ink)}
+.fc .c::before{content:"→ ";color:var(--ice)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.stats div{background:var(--panel);padding:10px 12px}
+.stats dt{font-size:11px;color:var(--mute)}
+.stats dd{margin:4px 0 0;font:500 15px/1.2 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.swatches{display:flex;flex-direction:column;gap:8px}
+.swatch{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;font-size:12px}
+.swatch i{width:28px;height:28px;border:1px solid #2b3540}
+.swatch span{color:var(--mute);font-family:var(--f-mono);font-size:10.5px;display:block}
+.note{font-size:12px;line-height:1.7;color:var(--mute);border-top:1px solid var(--line);padding-top:12px}
+.note a{color:var(--ice)}
+.tablewrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
+table{border-collapse:collapse;font-size:11.5px;min-width:560px}
+th,td{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+th{font:500 10px/1.2 var(--f-mono);letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+td.n{font-family:var(--f-mono);color:var(--ice)}
+td.m{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.axis{font:400 11px/1.6 var(--f-mono);color:var(--mute)}
+
+@media (max-width:760px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,58fr) minmax(0,42fr)}
+  #panel{border-left:0;border-top:1px solid var(--line);padding-top:0}
+  .id h1{font-size:22px}
+  .pane{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .tablewrap{margin:0 -16px;padding:0 16px}
+  .hud{bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="app">
+  <div id="stage">
+    <header class="id">
+      <div class="eyebrow">曲率光速船 · 原创设计</div>
+      <h1>抚平号</h1>
+      <div class="code">Q-01 · FLATTENER CLASS</div>
+    </header>
+    <div class="hud">
+      <span id="viewName">3/4 英雄视角</span>
+      <span id="dims"></span>
+      <div class="scalebar" id="scalebar" hidden><i id="sbBar"></i><span id="sbText"></span></div>
+      <span class="legend-tip" id="tip">拖动旋转 · 滚轮缩放 · 右键平移</span>
+    </div>
+  </div>
+
+  <aside id="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="t-view" aria-selected="true" data-tab="view">视图</button>
+      <button role="tab" id="t-spec" aria-selected="false" data-tab="spec">设定</button>
+      <button role="tab" id="t-parts" aria-selected="false" data-tab="parts">分件</button>
+    </nav>
+
+    <section class="pane" id="pane-view">
+      <div>
+        <h2>机位</h2>
+        <div class="views">
+          <button class="vbtn" id="v-hero" data-view="hero" aria-pressed="true">3/4 英雄<small>PERSP</small></button>
+          <button class="vbtn" id="v-front" data-view="front" aria-pressed="false">正视<small>ORTHO +X</small></button>
+          <button class="vbtn" id="v-side" data-view="side" aria-pressed="false">侧视<small>ORTHO +Z</small></button>
+          <button class="vbtn" id="v-top" data-view="top" aria-pressed="false">俯视<small>ORTHO +Y</small></button>
+          <button class="vbtn" id="v-warp" data-view="warp" aria-pressed="false">曲率激活<small>DRIVE ON</small></button>
+          <button class="vbtn" id="v-layers" data-view="layers" aria-pressed="false">分层结构<small>EXPLODED</small></button>
+        </div>
+      </div>
+      <div>
+        <h2>状态</h2>
+        <div class="toggles">
+          <label class="sw" for="tg-active"><div>曲率驱动激活<em>环阵相位波、曲率泡透镜、尾部死线</em></div><input type="checkbox" id="tg-active"><span></span></label>
+          <label class="sw" for="tg-explode"><div>分层展开<em>五个舱段沿轴拉开，核心上提</em></div><input type="checkbox" id="tg-explode"><span></span></label>
+          <label class="sw" for="tg-labels"><div>部件标注<em>编号顺序由船首到船尾</em></div><input type="checkbox" id="tg-labels"><span></span></label>
+          <label class="sw" for="tg-scale"><div>尺度参照<em>国际空间站外廓线框（约 109 × 73 m）</em></div><input type="checkbox" id="tg-scale"><span></span></label>
+          <label class="sw" for="tg-orbit"><div>自动环绕<em>仅透视机位</em></div><input type="checkbox" id="tg-orbit"><span></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>导出</h2>
+        <div class="xrow">
+          <button class="xbtn" id="x-png" disabled>当前画面 PNG</button>
+          <button class="xbtn" id="x-glb" disabled>3D 模型 GLB（zip）</button>
+        </div>
+        <div class="status" id="xstatus">正在连接下载功能…</div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-spec" hidden>
+      <div class="prose">
+        <h2>设计论点</h2>
+        <p><strong>不推船，推空间。</strong>按《死神永生》的设定，曲率引擎在船尾降低空间曲率，船被前方曲率更高的空间拉走；航迹里光速变低，功率足够大时会留下细长、漆黑的“死线”。</p>
+        <p>所以这艘船的造型从这条机制倒推，而不是从“看起来快”出发。</p>
+      </div>
+      <div>
+        <h2>事实 → 约束</h2>
+        <ul class="fc">
+          <li><span class="f">力来自船尾那片空间</span><span class="c">发场硬件全部集中在尾部；船首只测量，不发力</span></li>
+          <li><span class="f">不靠抛射反作用质量</span><span class="c">没有尾喷管、没有大燃料罐；尾部是向后张开的四道嵌套环</span></li>
+          <li><span class="f">航迹本身会把光速压低</span><span class="c">场锚针把航迹起点推到船体后方 50 m 外，尾部之后不放任何结构</span></li>
+          <li><span class="f">泡内是惯性系，乘员不感受加速度（Alcubierre 度规的性质，此处借用）</span><span class="c">不设旋转重力环；长航程靠休眠</span></li>
+          <li><span class="f">能源段和场梯度都不宜贴近乘员</span><span class="c">乘员核心与能源/曲率段之间隔一条 168 m 能量脊；散热翼贴近热源</span></li>
+          <li><span class="f">小说里低光速区会让电子计算机失效</span><span class="c">乘员核心内设神经元备份计算舱</span></li>
+        </ul>
+      </div>
+      <div>
+        <h2>总体参数</h2>
+        <dl class="stats" id="stats">
+          <div><dt>总长（模型实测）</dt><dd id="st-len">—</dd></div>
+          <div><dt>最大径（场脊外缘）</dt><dd id="st-dia">—</dd></div>
+          <div><dt>乘员</dt><dd>24 人 · 休眠</dd></div>
+          <div><dt>曲率环</dt><dd>4 道 · 各 24 瓦</dd></div>
+          <div><dt>散热翼</dt><dd>4 × 120 × 22 m</dd></div>
+          <div><dt>舱段</dt><dd>5 段</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h2>材质与配色</h2>
+        <div class="swatches">
+          <div class="swatch"><i style="background:#d8dbdc"></i><div>陶瓷白<span>乘员核心、穿梭艇 · 低反照率陶瓷复合蒙皮</span></div></div>
+          <div class="swatch"><i style="background:#8d939a"></i><div>钛灰<span>主结构、导管、能源舱 · 拉丝钛合金分块面板</span></div></div>
+          <div class="swatch"><i style="background:#22262b"></i><div>石墨黑<span>散热翼、屏蔽锥、场脊 · 碳化硅辐射面</span></div></div>
+          <div class="swatch"><i style="background:#06080a"></i><div>黑镜<span>曲率核心 · 近全反射约束壳</span></div></div>
+          <div class="swatch"><i style="background:#8cd9ff"></i><div>冰青<span>只出现在环缝、环内光带、导管细缝</span></div></div>
+          <div class="swatch"><i style="background:#ffe9cc"></i><div>舷窗暖白<span>全船唯一暖色，只用来给出人的尺度</span></div></div>
+        </div>
+      </div>
+      <div class="note">
+        <p><strong style="color:var(--ink)">原创性。</strong>参考的是公开 warp 概念的共同语汇：环形场发生器、Alcubierre 度规“前压后张”的场形。刻意避开了围着船身的一对大环（NASA 相关概念渲染里最有辨识度的构型）、碟形主体和任何武装。本船的识别特征是：尾部向后张开的四道嵌套环、悬吊在环阵中央的黑镜核心、X 形散热翼、船首细长的测量桅。</p>
+        <p><strong style="color:var(--ink)">物理边界。</strong>Alcubierre 型度规需要负能量密度，目前没有已知的造法。本设计把这一点收进“曲率核心”这个黑盒；环的数量、半径和张角是结构与美学判断，不是由场方程推出的。激活态里的星光偏折和死线是示意，不是数值模拟。</p>
+        <p>资料：<a href="https://en.wikipedia.org/wiki/Alcubierre_drive" target="_blank" rel="noopener">Alcubierre drive（Wikipedia）</a> · <a href="https://zh.wikipedia.org/wiki/%E4%B8%89%E4%BD%93III%EF%BC%9A%E6%AD%BB%E7%A5%9E%E6%B0%B8%E7%94%9F" target="_blank" rel="noopener">三体III：死神永生（维基百科）</a></p>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-parts" hidden>
+      <div>
+        <h2>坐标约定</h2>
+        <p class="axis">单位 m · +X 指向船首 · +Y 为背部 · 原点在船体中段<br>与 GLB 导出文件一致，可直接对照建模</p>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>#</th><th>部件</th><th>几何</th><th>主要尺寸</th><th>X 范围</th><th>材质</th></tr></thead>
+          <tbody>
+            <tr><td class="n">01</td><td>前向曲率测量桅</td><td>圆柱桅 + 3 道干涉环 + 信标</td><td class="m">桅长 64 · 环径 18/13/8</td><td class="m">+176 → +242</td><td>钛灰、银</td></tr>
+            <tr><td class="n">02</td><td>前导屏蔽锥</td><td>回转体</td><td class="m">长 31 · 底径 17</td><td class="m">+150 → +181</td><td>石墨黑</td></tr>
+            <tr><td class="n">03</td><td>乘员与控制核心</td><td>回转体 + 2 装甲带 + 2 排舷窗</td><td class="m">长 80 · 径 26</td><td class="m">+70 → +150</td><td>陶瓷白、石墨</td></tr>
+            <tr><td class="n">04</td><td>对接口与穿梭艇</td><td>短筒 + 回转体</td><td class="m">艇长 24 · 径 5.2</td><td class="m">+92 → +116（Z +19.7）</td><td>陶瓷白</td></tr>
+            <tr><td class="n">05</td><td>姿态控制单元 ×8</td><td>方块</td><td class="m">2.4 × 1.8 × 1.8</td><td class="m">+76 / −111</td><td>钛灰</td></tr>
+            <tr><td class="n">06</td><td>能量脊</td><td>导管 + 三角桁架 14 节</td><td class="m">长 168 · 桁架外接径 15</td><td class="m">+70 → −98</td><td>钛灰、石墨、冰青缝</td></tr>
+            <tr><td class="n">07</td><td>深空通讯相控阵</td><td>六边形板 + 桅</td><td class="m">板宽 14 · 桅高 14</td><td class="m">+50（背部）</td><td>银</td></tr>
+            <tr><td class="n">08</td><td>X 形散热翼 ×4</td><td>梯形板，45° 起每 90°</td><td class="m">120 × 22 · 厚 0.5</td><td class="m">+32 → −88</td><td>石墨黑</td></tr>
+            <tr><td class="n">09</td><td>主能源舱（聚变，假设）</td><td>六棱回转体 + 6 鳍</td><td class="m">长 29 · 径 22（鳍外 34）</td><td class="m">−96 → −125</td><td>钛灰、石墨</td></tr>
+            <tr><td class="n">10</td><td>场脊根部承力盘</td><td>12 边形盘</td><td class="m">径 28 · 厚 1.6</td><td class="m">−124</td><td>钛灰</td></tr>
+            <tr><td class="n">11</td><td>场脊 ×6</td><td>矩形梁，30° 起每 60°</td><td class="m">长约 118 · 截面 1.2 × 1.6</td><td class="m">−124 → −236</td><td>石墨黑</td></tr>
+            <tr><td class="n">12</td><td>曲率核心</td><td>椭球 + 8 子午约束笼 + 2 赤道光环</td><td class="m">长 44 · 径 17</td><td class="m">−158 → −202</td><td>黑镜、冰青</td></tr>
+            <tr><td class="n">13</td><td>悬吊索 ×12</td><td>细缆</td><td class="m">径 0.3</td><td class="m">−162 ~ −194</td><td>银</td></tr>
+            <tr><td class="n">14</td><td>曲率展平环 ×4</td><td>24 瓦环 + 瓦缝发光 + 内侧光带</td><td class="m">外径 35 / 51 / 73 / 99</td><td class="m">−138 −162 −194 −232</td><td>钛银、冰青</td></tr>
+            <tr><td class="n">15</td><td>场锚针</td><td>锥</td><td class="m">长 52</td><td class="m">−202 → −254</td><td>钛灰</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">环阵按一条直线张开：场脊外缘半径从 X −124 处的 13 m 线性增到 X −236 处的 51.5 m（斜率约 0.344），每道环的外缘贴着场脊内侧。重建时先放这条母线，四道环和六根场脊都从它派生。</div>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = document.getElementById('stage');
+let W = Math.max(stage.clientWidth, 1), H = Math.max(stage.clientHeight, 1);
+
+/* ---------- renderer ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(W, H);
+labelRenderer.domElement.className = 'labels';
+stage.insertBefore(labelRenderer.domElement, renderer.domElement.nextSibling);
+
+const scene = new THREE.Scene();
+const SPACE = new THREE.Color(0x020306), BLUEPRINT = new THREE.Color(0x0a1118);
+scene.background = SPACE;
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* ---------- helpers ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const D2R = Math.PI / 180;
+const polar = (x, r, phi) => new THREE.Vector3(x, r * Math.cos(phi), r * Math.sin(phi)); // phi from +Y toward +Z
+function alongX(g){ g.rotateZ(-Math.PI / 2); return g; } // geometry Y axis -> +X
+function lathe(profile, seg){ return alongX(new THREE.LatheGeometry(profile.map(([r, x]) => new THREE.Vector2(r, x)), seg)); }
+function beamGeo(a, b, r, seg = 6){
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  const g = new THREE.CylinderGeometry(r, r, L, seg, 1);
+  g.translate(0, L / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+  g.translate(a.x, a.y, a.z);
+  return g;
+}
+function boxBetween(a, b, w, h, phi){ // rectangular beam from a to b, cross-section oriented by phi
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, L, h));
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  return m;
+}
+
+/* ---------- textures ---------- */
+function panelTex(base, seam, seed, rows = 8){
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), r = mulberry32(seed);
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  const h = S / rows;
+  for (let y = 0; y < rows; y++){
+    let x = -r() * 40;
+    while (x < S){
+      const w = (0.6 + r() * 1.6) * S / 6;
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.015 + r() * 0.045})`;
+      g.fillRect(x, y * h, w, h);
+      g.strokeStyle = seam; g.lineWidth = 1.2; g.strokeRect(x + 0.5, y * h + 0.5, w, h);
+      x += w;
+    }
+  }
+  g.fillStyle = seam;
+  for (let i = 0; i < 70; i++) g.fillRect(r() * S, r() * S, 2 + r() * 7, 1.5);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+function ribTex(){
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#25292e'; g.fillRect(0, 0, S, S);
+  for (let x = 0; x < S; x += 16){ g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 0, 3, S); g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(x + 3, 0, 2, S); }
+  for (let y = 0; y < S; y += 128){ g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, y, S, 4); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+function rep(tex, x, y){ const t = tex.clone(); t.repeat.set(x, y); t.needsUpdate = true; return t; }
+
+const T_HULL = panelTex('#8d939a', 'rgba(20,24,28,.55)', 11);
+const T_CER = panelTex('#d3d7d9', 'rgba(60,66,72,.35)', 23, 6);
+const T_GRA = panelTex('#24282d', 'rgba(0,0,0,.6)', 37, 10);
+const T_RIB = ribTex();
+
+const ENV = 0.45;
+const mkHull = (rx, ry) => new THREE.MeshPhysicalMaterial({ map: rep(T_HULL, rx, ry), metalness: 0.72, roughness: 0.4, clearcoat: 0.2, clearcoatRoughness: 0.5, envMapIntensity: ENV, side: THREE.DoubleSide });
+const mkCer = (rx, ry) => new THREE.MeshPhysicalMaterial({ map: rep(T_CER, rx, ry), metalness: 0.05, roughness: 0.6, envMapIntensity: ENV, side: THREE.DoubleSide });
+const mkGra = (rx, ry) => new THREE.MeshStandardMaterial({ map: rep(T_GRA, rx, ry), metalness: 0.45, roughness: 0.58, envMapIntensity: ENV, side: THREE.DoubleSide });
+const M = {
+  hull: mkHull(6, 3), hullW: mkHull(0.05, 0.05),
+  ceramic: mkCer(8, 3), graphite: mkGra(4, 2), graphiteW: mkGra(0.05, 0.05),
+  radiator: new THREE.MeshStandardMaterial({ map: rep(T_RIB, 1 / 18, 1 / 22), metalness: 0.35, roughness: 0.62, envMapIntensity: ENV, side: THREE.DoubleSide }),
+  silver: new THREE.MeshStandardMaterial({ color: 0xb6bcc2, metalness: 0.92, roughness: 0.26, envMapIntensity: ENV }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x15181c, metalness: 0.6, roughness: 0.42, envMapIntensity: ENV }),
+  mirror: new THREE.MeshPhysicalMaterial({ color: 0x06080a, metalness: 1, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.0 }),
+  ring: new THREE.MeshPhysicalMaterial({ map: rep(T_HULL, 0.07, 0.07), color: 0xc4cad0, metalness: 0.85, roughness: 0.3, clearcoat: 0.35, envMapIntensity: ENV }),
+};
+const GLOW = new THREE.Color(0.55, 0.85, 1.0);
+const glowMat = () => new THREE.MeshBasicMaterial({ color: GLOW.clone() });
+
+/* ---------- ship ---------- */
+const ship = new THREE.Group(); ship.name = 'Q01_Flattener';
+scene.add(ship);
+const parts = {};
+function part(key, name, off){ const g = new THREE.Group(); g.name = name; g.userData.off = off; ship.add(g); parts[key] = g; return g; }
+function add(g, geo, mat, name){ const m = new THREE.Mesh(geo, mat); if (name) m.name = name; g.add(m); return m; }
+const labels = [];
+function label(g, pos, num, title, sub, cls = ''){
+  const el = document.createElement('div'); el.className = 'lb ' + cls;
+  el.innerHTML = `<b>${num}</b>${title}${sub ? `<small>${sub}</small>` : ''}`;
+  const o = new CSS2DObject(el); o.position.copy(pos); o.visible = false; g.add(o); labels.push(o); return o;
+}
+const glows = { seams: [], bands: [], slits: [], coreRings: [], beacon: null, tips: [] };
+
+// 01 bow sensor mast
+{
+  const g = part('bow', '01_ForwardCurvatureMast', new THREE.Vector3(85, 0, 0));
+  add(g, beamGeo(new THREE.Vector3(176, 0, 0), new THREE.Vector3(240, 0, 0), 0.6, 12), M.silver, 'Mast');
+  [[200, 9], [215, 6.5], [229, 4]].forEach(([x, R], i) => {
+    const t = new THREE.TorusGeometry(R, 0.28, 8, 128); t.rotateY(Math.PI / 2); t.translate(x, 0, 0);
+    add(g, t, M.silver, `InterferometerRing_${i + 1}`);
+    const hub = alongX(new THREE.CylinderGeometry(R * 0.32, R * 0.32, 0.5, 32)); hub.translate(x, 0, 0);
+    add(g, hub, M.hull, `Hub_${i + 1}`);
+    const spokes = [];
+    for (let k = 0; k < 4; k++){ const phi = (45 + k * 90) * D2R; spokes.push(beamGeo(polar(x, R * 0.3, phi), polar(x, R, phi), 0.12, 5)); }
+    add(g, mergeGeometries(spokes), M.silver, `Spokes_${i + 1}`);
+    const gr = new THREE.TorusGeometry(R * 0.36, 0.08, 6, 64); gr.rotateY(Math.PI / 2); gr.translate(x + 0.3, 0, 0);
+    const m = add(g, gr, glowMat(), `HubGlow_${i + 1}`); glows.tips.push(m);
+  });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  b.position.set(241.2, 0, 0); b.name = 'Beacon'; g.add(b); glows.beacon = b;
+  label(g, new THREE.Vector3(215, 11, 0), '01', '前向曲率测量桅', '三级引力干涉环 · 测前方曲率');
+}
+// 02 shield cone
+{
+  const g = part('cone', '02_ForwardShieldCone', new THREE.Vector3(60, 0, 0));
+  add(g, lathe([[8.5, 150], [7.6, 160], [1.2, 180], [0, 181]], 48), M.graphite, 'ShieldCone');
+  label(g, new THREE.Vector3(166, 8, 0), '02', '前导屏蔽锥', '星际尘埃耗散');
+}
+// 03-05 crew core, docking, rcs fore
+{
+  const g = part('crew', '03_CrewControlCore', new THREE.Vector3(38, 0, 0));
+  add(g, lathe([[3.4, 70], [6, 72], [13, 80], [13, 138], [8.5, 150]], 64), M.ceramic, 'PressureHull');
+  [96, 124].forEach((x, i) => { const b = alongX(new THREE.CylinderGeometry(13.35, 13.35, 3, 64)); b.translate(x, 0, 0); add(g, b, M.graphite, `ArmorBand_${i + 1}`); });
+  const wb = alongX(new THREE.CylinderGeometry(13.04, 13.04, 5.2, 64, 1, true)); wb.translate(130.8, 0, 0); add(g, wb, M.dark, 'WindowBand');
+  const wins = [];
+  [129.5, 132.1].forEach(x => { for (let k = 0; k < 44; k++){ const phi = k / 44 * Math.PI * 2; const bx = new THREE.BoxGeometry(1.5, 0.14, 0.75); bx.rotateX(phi); const p = polar(x, 13.08, phi); bx.translate(p.x, p.y, p.z); wins.push(bx); } });
+  const wm = add(g, mergeGeometries(wins), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.9, 0.76).multiplyScalar(0.95) }), 'Windows'); wm.userData.noShadow = true;
+  // docking ports and shuttle
+  [1, -1].forEach(s => { add(g, beamGeo(new THREE.Vector3(104, 0, 12.6 * s), new THREE.Vector3(104, 0, 17.1 * s), 1.6, 16), M.graphite, s > 0 ? 'DockPort_Starboard' : 'DockPort_Port'); });
+  const sh = lathe([[0, -12], [2, -11.2], [2.6, -8], [2.6, 6], [1.8, 10], [0.6, 11.6], [0, 12]], 32); sh.translate(104, 0, 19.7);
+  add(g, sh, M.ceramic, 'Shuttle_24m');
+  const rcs = [];
+  for (let k = 0; k < 4; k++){ const phi = k * Math.PI / 2; const bx = new THREE.BoxGeometry(2.4, 1.8, 1.8); bx.rotateX(phi); const p = polar(76, 10.2, phi); bx.translate(p.x, p.y, p.z); rcs.push(bx); }
+  add(g, mergeGeometries(rcs), M.hull, 'RCS_Fore');
+  label(g, new THREE.Vector3(112, 16, 0), '03', '乘员与控制核心', '休眠舱 ×24 · AI 核心 · 神经元备份计算舱');
+  label(g, new THREE.Vector3(104, 3.5, 23), '04', '对接口 + 穿梭艇', '艇长 24 m，可作尺度参照');
+  label(g, new THREE.Vector3(76, -12, 0), '05', '姿态控制单元', '前后各 4 组');
+}
+// 06-07 spine + comms
+{
+  const g = part('spine', '06_EnergySpine', new THREE.Vector3(0, 0, 0));
+  add(g, beamGeo(new THREE.Vector3(70, 0, 0), new THREE.Vector3(-98, 0, 0), 3, 24), M.hull, 'AxialEnergyConduit');
+  [45, 135, 225, 315].forEach((a, i) => {
+    const s = new THREE.BoxGeometry(166, 0.22, 0.22); const p = polar(-14, 3.02, a * D2R); s.translate(p.x, p.y, p.z);
+    const m = add(g, s, glowMat(), `ConduitSlit_${i + 1}`); glows.slits.push(m); m.userData.noShadow = true;
+  });
+  [40, -14, -68].forEach((x, i) => { const c = alongX(new THREE.CylinderGeometry(4.6, 4.6, 2.2, 24)); c.translate(x, 0, 0); add(g, c, M.graphite, `Collar_${i + 1}`); });
+  const L = [60, 180, 300].map(a => a * D2R), R = 7.5, xs = [];
+  for (let x = 70; x >= -98; x -= 12) xs.push(x);
+  const lon = [], br = [];
+  L.forEach(phi => lon.push(beamGeo(polar(70, R, phi), polar(-98, R, phi), 0.55, 8)));
+  xs.forEach((x, i) => {
+    L.forEach((phi, j) => {
+      br.push(beamGeo(polar(x, R, phi), polar(x, R, L[(j + 1) % 3]), 0.28, 5));
+      br.push(beamGeo(polar(x, R, phi), polar(x, 3, phi), 0.22, 5));
+      if (i < xs.length - 1) br.push(beamGeo(polar(x, R, phi), polar(xs[i + 1], R, L[(j + 1) % 3]), 0.2, 5));
+    });
+  });
+  add(g, mergeGeometries(lon), M.silver, 'TrussLongerons');
+  add(g, mergeGeometries(br), M.graphite, 'TrussBracing');
+  add(g, beamGeo(new THREE.Vector3(50, 3, 0), new THREE.Vector3(50, 17, 0), 0.5, 10), M.silver, 'CommsMast');
+  const pan = new THREE.CylinderGeometry(7, 7, 0.6, 6); pan.rotateZ(0.38); pan.translate(50, 17.6, 0);
+  add(g, pan, M.silver, 'PhasedArray');
+  label(g, new THREE.Vector3(-30, -10, 0), '06', '能量脊', '168 m 桁架 + 轴向能量导管');
+  label(g, new THREE.Vector3(50, 23, 0), '07', '深空通讯相控阵', '六边形 14 m');
+}
+// 08 radiators
+[45, 135, 225, 315].forEach((a, i) => {
+  const phi = a * D2R;
+  const g = part('rad' + i, `08_Radiator_${i + 1}`, polar(0, 18, phi));
+  const s = new THREE.Shape(); s.moveTo(-88, 8); s.lineTo(32, 8); s.lineTo(24, 30); s.lineTo(-80, 30); s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false }); geo.translate(0, 0, -0.25);
+  const m = add(g, geo, M.radiator, 'RadiatorPanel'); m.rotation.x = phi;
+  const rail = new THREE.BoxGeometry(120, 1.3, 1.3); rail.translate(-28, 8, 0);
+  const edge = new THREE.BoxGeometry(104.4, 0.5, 0.7); edge.translate(-28, 30, 0);
+  const rm = add(g, mergeGeometries([rail, edge]), M.silver, 'RadiatorRails'); rm.rotation.x = phi;
+  if (i === 0) label(g, polar(-30, 24, phi), '08', 'X 形散热翼 ×4', '120 × 22 m · 碳化硅辐射面');
+});
+// 09-10 power module
+{
+  const g = part('power', '09_PowerModule', new THREE.Vector3(-35, 0, 0));
+  add(g, lathe([[3, -96], [9, -99], [11, -103], [11, -119], [8, -123], [3.5, -125]], 6), M.hull, 'FusionCore');
+  const fins = [];
+  for (let k = 0; k < 6; k++){ const phi = (30 + k * 60) * D2R; const f = new THREE.BoxGeometry(16, 6, 0.4); f.rotateX(phi); const p = polar(-111, 14, phi); f.translate(p.x, p.y, p.z); fins.push(f); }
+  add(g, mergeGeometries(fins), M.graphite, 'ShieldFins');
+  const rcs = [];
+  for (let k = 0; k < 4; k++){ const phi = (30 + k * 90) * D2R; const bx = new THREE.BoxGeometry(2.4, 1.8, 1.8); bx.rotateX(phi); const p = polar(-111, 17.9, phi); bx.translate(p.x, p.y, p.z); rcs.push(bx); }
+  add(g, mergeGeometries(rcs), M.hull, 'RCS_Aft');
+  const disk = alongX(new THREE.CylinderGeometry(14, 14, 1.6, 12)); disk.translate(-124, 0, 0);
+  add(g, disk, M.hull, 'SpineRootPlate');
+  label(g, new THREE.Vector3(-110, 20, 0), '09', '主能源舱', '聚变段（假设）· 六片屏蔽鳍');
+  label(g, new THREE.Vector3(-124, -16, 0), '10', '场脊根部承力盘', '');
+}
+// 11 field spines
+const rS = x => 13 + (-124 - x) * 0.34375;
+const RINGS = [{ x: -138, th: 2.2, w: 5 }, { x: -162, th: 2.5, w: 5.5 }, { x: -194, th: 2.8, w: 6 }, { x: -232, th: 3.0, w: 6.5 }]
+  .map(r => ({ ...r, rOut: rS(r.x) - 0.4, rIn: rS(r.x) - 0.4 - r.th }));
+{
+  const g = part('spines', '11_FieldSpines', new THREE.Vector3(-45, 0, 0));
+  const beams = [];
+  for (let k = 0; k < 6; k++){
+    const phi = (30 + k * 60) * D2R;
+    const b = boxBetween(polar(-124, 13.6, phi), polar(-236, 52.1, phi), 1.2, 1.6, phi);
+    b.updateMatrix(); const geo = b.geometry.clone().applyMatrix4(b.matrix); beams.push(geo);
+    RINGS.forEach(r => { const c = new THREE.BoxGeometry(r.w + 1.4, 2.2, 2.4); c.rotateX(phi); const p = polar(r.x, rS(r.x) + 0.4, phi); c.translate(p.x, p.y, p.z); beams.push(c); });
+  }
+  add(g, mergeGeometries(beams), M.graphite, 'Spines');
+  label(g, polar(-200, rS(-200) + 4, 90 * D2R), '11', '场脊 ×6', '环阵母线，斜率 0.344');
+}
+// 12-13 curvature core
+{
+  const g = part('core', '12_CurvatureCore', new THREE.Vector3(-90, 78, 0));
+  const cx = -180, a = 22, b = 8.5, rc = b + 0.6;
+  const core = add(g, new THREE.SphereGeometry(1, 96, 48), M.mirror, 'MirrorShell'); core.scale.set(a, b, b); core.position.set(cx, 0, 0);
+  const cage = [];
+  for (let k = 0; k < 8; k++){
+    const phi = k * Math.PI / 4, pts = [];
+    for (let i = 0; i <= 40; i++){ const t = i / 40 * Math.PI; pts.push(polar(cx + a * 1.02 * Math.cos(t), rc * Math.sin(t), phi)); }
+    cage.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.22, 6));
+  }
+  add(g, mergeGeometries(cage), M.silver, 'ConstraintCage');
+  const rho = x => rc * Math.sqrt(Math.max(0, 1 - ((x - cx) / (a * 1.02)) ** 2));
+  [-172, -188].forEach((x, i) => { const t = new THREE.TorusGeometry(rho(x) + 0.15, 0.3, 8, 96); t.rotateY(Math.PI / 2); t.translate(x, 0, 0); const m = add(g, t, glowMat(), `EquatorGlow_${i + 1}`); glows.coreRings.push(m); m.userData.noShadow = true; });
+  add(g, beamGeo(new THREE.Vector3(-125, 0, 0), new THREE.Vector3(-158.5, 0, 0), 2.4, 16), M.hull, 'CoreFeedConduit');
+  const cables = [];
+  for (let k = 0; k < 6; k++){
+    const phi = k * 60 * D2R;
+    cables.push(beamGeo(polar(-172, rho(-172), phi), polar(RINGS[1].x, RINGS[1].rIn, phi), 0.15, 4));
+    cables.push(beamGeo(polar(-188, rho(-188), phi), polar(RINGS[2].x, RINGS[2].rIn, phi), 0.15, 4));
+  }
+  add(g, mergeGeometries(cables), M.silver, 'SuspensionCables');
+  add(g, lathe([[1.4, -202], [0.9, -230], [0.15, -254]], 16), M.hull, '15_FieldAnchorNeedle');
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), glowMat()); tip.position.set(-254.3, 0, 0); g.add(tip); glows.tips.push(tip);
+  label(g, new THREE.Vector3(-180, 12, 0), '12', '曲率核心', '44 m 黑镜约束腔 · 12 根悬吊索');
+  label(g, new THREE.Vector3(-246, 4, 0), '15', '场锚针', '把航迹起点推离船体');
+}
+// 14 rings
+function ringGeo(rIn, rOut, w, n = 24, gapDeg = 1.6){
+  const geos = [], step = Math.PI * 2 / n, gap = gapDeg * D2R;
+  for (let i = 0; i < n; i++){
+    const a0 = i * step + gap / 2, a1 = (i + 1) * step - gap / 2, s = new THREE.Shape();
+    s.moveTo(Math.cos(a0) * rOut, Math.sin(a0) * rOut);
+    s.absarc(0, 0, rOut, a0, a1, false);
+    s.lineTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+    s.absarc(0, 0, rIn, a1, a0, true);
+    s.closePath();
+    const gg = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 1, curveSegments: 6 });
+    gg.translate(0, 0, -w / 2); geos.push(gg);
+  }
+  const m = mergeGeometries(geos); m.rotateY(Math.PI / 2); return m;
+}
+RINGS.forEach((r, i) => {
+  const g = part('ring' + i, `14_CurvatureRing_${i + 1}`, new THREE.Vector3(-60 - i * 24, 0, 0));
+  const m = add(g, ringGeo(r.rIn, r.rOut, r.w), M.ring, 'RingTiles'); m.position.x = r.x;
+  const seams = [], n = 24, gap = 1.6 * D2R, rm = (r.rIn + r.rOut) / 2;
+  for (let j = 0; j < n; j++){
+    const ang = j * Math.PI * 2 / n;
+    const bx = new THREE.Mesh(new THREE.BoxGeometry(r.w * 0.72, r.th * 0.62, Math.max(0.3, rm * gap * 0.85)), glowMat());
+    bx.position.set(r.x, Math.sin(ang) * rm, -Math.cos(ang) * rm); bx.rotation.x = ang - Math.PI / 2;
+    bx.name = `Seam_${j + 1}`; bx.userData.noShadow = true; g.add(bx); seams.push(bx);
+  }
+  glows.seams.push({ list: seams, dir: i % 2 ? 1 : -1 });
+  const band = alongX(new THREE.CylinderGeometry(r.rIn - 0.06, r.rIn - 0.06, 0.6, 128, 1, true)); band.translate(r.x, 0, 0);
+  const bm = new THREE.Mesh(band, new THREE.MeshBasicMaterial({ color: GLOW.clone(), side: THREE.DoubleSide })); bm.name = 'InnerLightBand'; bm.userData.noShadow = true; g.add(bm); glows.bands.push(bm);
+  if (i === 3) label(g, new THREE.Vector3(r.x, r.rOut + 3, 0), '14', '曲率展平环 ×4', '外径 35 / 51 / 73 / 99 m · 每道 24 瓦');
+  if (i === 1) label(g, new THREE.Vector3(r.x, -r.rOut - 2, 0), '13', '悬吊索挂点', '核心悬在环 2、环 3 之间');
+});
+ship.traverse(o => { if (o.isMesh && !o.userData.noShadow && !(o.material && o.material.isMeshBasicMaterial)){ o.castShadow = true; o.receiveShadow = true; } });
+
+const SHIPBOX = new THREE.Box3().setFromObject(ship);
+const SIZE = SHIPBOX.getSize(new THREE.Vector3());
+document.getElementById('st-len').textContent = `≈ ${SIZE.x.toFixed(0)} m`;
+document.getElementById('st-dia').textContent = `≈ ${Math.max(SIZE.y, SIZE.z).toFixed(0)} m`;
+document.getElementById('dims').textContent = `总长 ≈ ${SIZE.x.toFixed(0)} m · 最大径 ≈ ${Math.max(SIZE.y, SIZE.z).toFixed(0)} m`;
+
+/* ---------- scale reference: ISS outline ---------- */
+const iss = new THREE.Group(); iss.visible = false; scene.add(iss);
+{
+  const w = 109, d = 73, y = -62, cx = 60, cz = -110;
+  const p = [[-w/2,-d/2],[w/2,-d/2],[w/2,-d/2],[w/2,d/2],[w/2,d/2],[-w/2,d/2],[-w/2,d/2],[-w/2,-d/2],[-w/2,0],[w/2,0],[0,-d/2],[0,d/2]];
+  const pos = []; p.forEach(([x, z]) => pos.push(cx + x, y, cz + z));
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  iss.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xffe0b8, transparent: true, opacity: 0.75 })));
+  const el = document.createElement('div'); el.className = 'lb ref'; el.innerHTML = '<b>REF</b>国际空间站外廓<small>约 109 × 73 m，同比例</small>';
+  const o = new CSS2DObject(el); o.position.set(cx, y + 4, cz - d / 2); o.visible = false; iss.add(o); iss.userData.label = o;
+}
+
+/* ---------- environment: stars, nebula, lights ---------- */
+const nebula = (() => {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
+  const g = c.getContext('2d'), r = mulberry32(7);
+  g.fillStyle = '#020306'; g.fillRect(0, 0, 2048, 1024);
+  const gauss = () => (r() + r() + r() + r() - 2) / 2;
+  for (let i = 0; i < 1400; i++){
+    const x = r() * 2048, y = 512 + gauss() * 170 + Math.sin(x / 2048 * Math.PI * 2) * 90, rad = 20 + r() * 140;
+    const warm = r() < 0.25, a = 0.018 + r() * 0.03;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, warm ? `rgba(150,118,104,${a})` : `rgba(96,122,156,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 260; i++){ const x = r() * 2048, y = 512 + gauss() * 150, rad = 6 + r() * 26; g.fillStyle = `rgba(0,0,0,${0.12 + r() * 0.18})`; g.beginPath(); g.ellipse(x, y, rad * 2.2, rad, r(), 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, depthWrite: false }));
+  m.rotation.set(0.5, 0.3, 0.9); scene.add(m); return m;
+})();
+
+const starUniforms = {
+  uS: { value: new THREE.Vector2() }, uA: { value: new THREE.Vector2(1, 0) }, uR: { value: 0.5 }, uE: { value: 1 },
+  uLens: { value: 0 }, uL0: { value: new THREE.Vector2() }, uL1: { value: new THREE.Vector2() }, uLineR: { value: 0.01 }, uLine: { value: 0 },
+  uAspect: { value: W / H }, uPR: { value: renderer.getPixelRatio() },
+};
+const stars = (() => {
+  const N = 7000, r = mulberry32(3), pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N);
+  const tints = [[0.72, 0.82, 1], [0.9, 0.94, 1], [1, 1, 1], [1, 0.93, 0.82], [1, 0.8, 0.64]];
+  for (let i = 0; i < N; i++){
+    const u = r() * 2 - 1, th = r() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+    pos.set([s * Math.cos(th) * 8000, u * 8000, s * Math.sin(th) * 8000], i * 3);
+    const mag = Math.pow(r(), 7), c = tints[Math.floor(r() * tints.length)], b = 0.3 + mag * 1.6;
+    col.set([c[0] * b, c[1] * b, c[2] * b], i * 3); size[i] = 1.2 + mag * 3.4;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: starUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      uniform vec2 uS, uA, uL0, uL1; uniform float uR, uE, uLens, uLineR, uLine, uAspect, uPR;
+      attribute vec3 aColor; attribute float aSize; varying vec3 vC; varying float vM;
+      void main(){
+        vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vC = aColor; vM = 1.0;
+        if (clip.w > 0.0 && (uLens > 0.001 || uLine > 0.001)) {
+          vec2 P = clip.xy / clip.w; P.x *= uAspect;
+          // curvature bubble: elongated point-lens around the hull, compressed ahead, stretched behind
+          vec2 d = P - uS; float c = dot(d, uA); vec2 s = d - uA * c;
+          vec2 d2 = uA * c + s * uE; float r = length(d2); vec2 dir = d2 / max(r, 1e-5);
+          float R = uR * 0.55 * uLens;
+          float push = R * R / max(r, 0.3 * R + 1e-5) * exp(-r / (5.0 * uR + 1e-5));
+          d2 += dir * push; vM += 2.2 * push / (r + 0.2 * uR + 1e-5);
+          c = dot(d2, uA); s = d2 - uA * c;
+          float k = 0.22 * uLens * exp(-abs(c) / (2.5 * uR + 1e-5));
+          c *= c > 0.0 ? (1.0 - k) : (1.0 + k);
+          P = uS + uA * c + s / uE;
+          // death line: light is pushed off the zero-light-speed filament
+          vec2 ab = uL1 - uL0; float l2 = dot(ab, ab);
+          if (uLine > 0.001 && l2 > 1e-6) {
+            float t = clamp(dot(P - uL0, ab) / l2, 0.0, 1.0);
+            vec2 n = P - (uL0 + ab * t); float dl = length(n);
+            float pl = uLine * uLineR * uLineR / max(dl, 0.4 * uLineR) * exp(-dl / (4.0 * uLineR));
+            P += n / max(dl, 1e-6) * pl; vM += pl / (dl + uLineR);
+          }
+          P.x /= uAspect; clip.xy = P * clip.w;
+        }
+        gl_Position = clip;
+        gl_PointSize = aSize * uPR * min(vM, 2.6);
+      }`,
+    fragmentShader: `
+      varying vec3 vC; varying float vM;
+      void main(){ vec2 q = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(q)); a *= a;
+        gl_FragColor = vec4(vC * a * min(vM, 3.0), 1.0); }`,
+  });
+  const p = new THREE.Points(geo, mat); p.frustumCulled = false; scene.add(p); return p;
+})();
+
+scene.add(new THREE.HemisphereLight(0x8aa4bf, 0x050608, 0.12));
+const sun = new THREE.DirectionalLight(0xfff3e6, 2.4); sun.position.set(420, 320, 520);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -340, right: 340, top: 340, bottom: -340, near: 10, far: 2000 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6; scene.add(sun);
+const fill = new THREE.DirectionalLight(0x8fb4d9, 0.35); fill.position.set(-300, -120, -420); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xc4e8ff, 1.1); rim.position.set(-520, 220, -80); scene.add(rim);
+
+/* ---------- drive-active effects: bubble shell + death line ---------- */
+const bubbleMat = new THREE.ShaderMaterial({
+  uniforms: { uI: { value: 0 }, uT: { value: 0 }, uC: { value: new THREE.Color(0.45, 0.78, 1) } },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `varying vec3 vN, vV, vW; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uI, uT; uniform vec3 uC; varying vec3 vN, vV, vW;
+    void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0); float band = 0.7 + 0.3 * sin(vW.x * 0.05 + uT * 2.0);
+      float front = smoothstep(-300.0, 280.0, vW.x); gl_FragColor = vec4(uC * f * band * uI * mix(0.6, 1.3, front), 1.0); }`,
+});
+const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), bubbleMat);
+bubble.scale.set(285, 78, 78); bubble.position.set(-6, 0, 0); bubble.visible = false; scene.add(bubble);
+
+const wake = new THREE.Group(); wake.position.set(-256, 0, 0); wake.visible = false; scene.add(wake);
+function wakeCyl(r, mat){ const g = alongX(new THREE.CylinderGeometry(r, r, 1, 32, 1, true)); g.translate(-0.5, 0, 0); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; }
+wake.add(wakeCyl(0.9, new THREE.MeshBasicMaterial({ color: 0x000000 })));
+wake.add(wakeCyl(5, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false })));
+wake.add(wakeCyl(15, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })));
+const WAKE_LEN = 7000;
+
+/* ---------- blueprint grid for ortho views ---------- */
+const grid = new THREE.GridHelper(1600, 32, 0x2a4256, 0x15222d); grid.visible = false; scene.add(grid);
+
+/* ---------- cameras, controls, post ---------- */
+const persp = new THREE.PerspectiveCamera(34, W / H, 1, 40000);
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -6000, 20000);
+let cam = persp;
+const ctlP = new OrbitControls(persp, labelRenderer.domElement); ctlP.enableDamping = true; ctlP.dampingFactor = 0.08; ctlP.minDistance = 40; ctlP.maxDistance = 4000; ctlP.autoRotateSpeed = 0.35;
+const ctlO = new OrbitControls(ortho, labelRenderer.domElement); ctlO.enableRotate = false; ctlO.enableDamping = true; ctlO.screenSpacePanning = true; ctlO.enabled = false;
+labelRenderer.domElement.style.pointerEvents = 'auto';
+
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, persp); composer.addPass(renderPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.55, 0.55, 0.92); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const VIEWS = {
+  hero:   { name: '3/4 英雄视角', type: 'p', pos: [330, 150, 380], tgt: [-20, 0, 0] },
+  front:  { name: '正视 · 从船首看', type: 'o', dir: [1, 0, 0], up: [0, 1, 0], h: 'z', v: 'y' },
+  side:   { name: '侧视 · 右舷', type: 'o', dir: [0, 0, 1], up: [0, 1, 0], h: 'x', v: 'y' },
+  top:    { name: '俯视 · 背部', type: 'o', dir: [0, 1, 0], up: [0, 0, -1], h: 'x', v: 'z' },
+  warp:   { name: '曲率驱动激活', type: 'p', pos: [250, 120, 470], tgt: [-190, 0, 0], active: true },
+  layers: { name: '分层结构', type: 'p', pos: [160, 300, 700], tgt: [-70, 30, 0], explode: true, labels: true },
+};
+let tween = null, viewKey = 'hero';
+
+function fitOrtho(v){
+  const box = new THREE.Box3().setFromObject(ship), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const aspect = W / H, hExt = s[v.h], vExt = s[v.v];
+  const half = Math.max(vExt / 2, hExt / 2 / aspect) * 1.2;
+  ortho.left = -half * aspect; ortho.right = half * aspect; ortho.top = half; ortho.bottom = -half; ortho.zoom = 1;
+  ortho.up.set(...v.up); ortho.position.copy(c).addScaledVector(new THREE.Vector3(...v.dir), 3000); ortho.lookAt(c);
+  ortho.updateProjectionMatrix(); ctlO.target.copy(c); ctlO.update();
+  grid.rotation.set(0, 0, 0);
+  if (v.dir[0]) { grid.rotation.z = Math.PI / 2; grid.position.set(-420, 0, 0); }
+  else if (v.dir[2]) { grid.rotation.x = Math.PI / 2; grid.position.set(0, 0, -140); }
+  else { grid.position.set(0, -140, 0); }
+}
+function perspFor(v){
+  const tgt = new THREE.Vector3(...v.tgt), pos = new THREE.Vector3(...v.pos), aspect = W / H;
+  const k = aspect < 1.25 ? 1 + (1.25 / aspect - 1) * 0.75 : 1;
+  return { pos: tgt.clone().add(pos.sub(tgt).multiplyScalar(k)), tgt };
+}
+function setView(key){
+  viewKey = key; const v = VIEWS[key];
+  document.querySelectorAll('.vbtn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === key)));
+  document.getElementById('viewName').textContent = v.name;
+  if (key === 'warp') setToggle('tg-active', true);
+  if (key === 'layers') { setToggle('tg-explode', true); setToggle('tg-labels', true); }
+  else setToggle('tg-explode', false);
+  if (v.type === 'o'){
+    cam = ortho; ctlP.enabled = false; ctlO.enabled = true; tween = null;
+    if (key === 'layers' || expT === 0) exp = expT; // settle before fitting
+    applyExplode(exp); fitOrtho(v);
+  } else {
+    const wasOrtho = cam === ortho; cam = persp; ctlO.enabled = false; ctlP.enabled = true;
+    const goal = perspFor(v);
+    if (wasOrtho){ persp.position.copy(goal.tgt).add(goal.pos.clone().sub(goal.tgt).multiplyScalar(1.25)); ctlP.target.copy(goal.tgt); }
+    tween = { t: 0, dur: REDUCED ? 0.01 : 1.6, p0: persp.position.clone(), t0: ctlP.target.clone(), p1: goal.pos, t1: goal.tgt };
+  }
+  renderPass.camera = cam;
+  const ortho_ = cam === ortho;
+  grid.visible = ortho_; stars.visible = !ortho_; nebula.visible = !ortho_;
+  scene.background = ortho_ ? BLUEPRINT : SPACE;
+  document.getElementById('scalebar').hidden = !ortho_;
+  document.getElementById('tip').textContent = ortho_ ? '滚轮缩放 · 拖动平移' : '拖动旋转 · 滚轮缩放 · 右键平移';
+}
+
+/* ---------- state ---------- */
+let actT = 0, act = 0, wakeP = 0, expT = 0, exp = 0;
+function applyExplode(e){ for (const k in parts){ const g = parts[k]; g.position.copy(g.userData.off).multiplyScalar(e); } }
+function setToggle(id, on){ const el = document.getElementById(id); if (el.checked !== on){ el.checked = on; el.dispatchEvent(new Event('change')); } }
+document.getElementById('tg-active').addEventListener('change', e => { actT = e.target.checked ? 1 : 0; });
+document.getElementById('tg-explode').addEventListener('change', e => { expT = e.target.checked ? 1 : 0; });
+document.getElementById('tg-labels').addEventListener('change', e => { labels.forEach(l => l.visible = e.target.checked); });
+document.getElementById('tg-scale').addEventListener('change', e => { iss.visible = e.target.checked; iss.userData.label.visible = e.target.checked; });
+document.getElementById('tg-orbit').addEventListener('change', e => { ctlP.autoRotate = e.target.checked; });
+document.querySelectorAll('.vbtn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  ['view', 'spec', 'parts'].forEach(k => document.getElementById('pane-' + k).hidden = k !== b.dataset.tab);
+}));
+
+/* ---------- lens uniforms ---------- */
+const _v = new THREE.Vector3();
+const CORNERS = [];
+for (const x of [SHIPBOX.min.x, SHIPBOX.max.x]) for (const y of [SHIPBOX.min.y, SHIPBOX.max.y]) for (const z of [SHIPBOX.min.z, SHIPBOX.max.z]) CORNERS.push(new THREE.Vector3(x, y, z));
+function proj(v){ _v.copy(v).project(cam); return new THREE.Vector2(_v.x * W / H, _v.y); }
+function updateLens(){
+  const u = starUniforms; u.uAspect.value = W / H;
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  CORNERS.forEach(c => { const p = proj(c); minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y); });
+  const S = proj(new THREE.Vector3(-6, 0, 0)), bow = proj(new THREE.Vector3(242, 0, 0)), stern = proj(new THREE.Vector3(-254, 0, 0));
+  const A = bow.clone().sub(stern), len = A.length(), R = 0.5 * Math.max(maxx - minx, maxy - miny);
+  u.uS.value.copy(S); u.uR.value = Math.max(R, 1e-3);
+  if (len > 0.35 * R){ u.uA.value.copy(A.normalize()); u.uE.value = THREE.MathUtils.clamp(len / (R * 0.55), 1, 2.4); }
+  else { u.uA.value.set(1, 0); u.uE.value = 1; }
+  u.uLens.value = act;
+  const L0 = proj(new THREE.Vector3(-258, 0, 0));
+  let far = -256 - WAKE_LEN * wakeP * 0.4;
+  _v.set(far, 0, 0).project(cam); if (_v.z > 1 || _v.z < -1) { far = -700; }
+  u.uL0.value.copy(L0); u.uL1.value.copy(proj(new THREE.Vector3(far, 0, 0)));
+  u.uLineR.value = Math.max(proj(new THREE.Vector3(-420, 16, 0)).distanceTo(proj(new THREE.Vector3(-420, 0, 0))), 0.004);
+  u.uLine.value = wakeP;
+}
+
+/* ---------- loop ---------- */
+const clock = new THREE.Clock();
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const sbBar = document.getElementById('sbBar'), sbText = document.getElementById('sbText');
+function frame(){
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const k = r => REDUCED ? 1 : 1 - Math.exp(-dt * r);
+  act += (actT - act) * k(1.4);
+  wakeP += (actT - wakeP) * k(actT ? 0.6 : 2.2);
+  exp += (expT - exp) * k(2.6);
+  applyExplode(exp);
+
+  glows.seams.forEach(({ list, dir }, i) => list.forEach((m, j) => {
+    const ph = j / list.length * Math.PI * 2;
+    const wave = Math.pow(0.5 + 0.5 * Math.sin(ph * 2 + dir * t * 1.7 + i * 0.8), 4);
+    m.material.color.copy(GLOW).multiplyScalar(0.22 + act * (1.3 + 2.4 * wave));
+  }));
+  glows.bands.forEach((m, i) => m.material.color.copy(GLOW).multiplyScalar(0.18 + act * (1.4 + 0.3 * Math.sin(t * 2 + i))));
+  glows.slits.forEach(m => m.material.color.copy(GLOW).multiplyScalar(0.25 + act * 1.6));
+  glows.coreRings.forEach(m => m.material.color.copy(GLOW).multiplyScalar(0.35 + act * 2.6));
+  glows.tips.forEach(m => m.material.color.copy(GLOW).multiplyScalar(0.6 + act * 0.8));
+  glows.beacon.material.color.setScalar((t % 2.4) < 0.12 ? 3.2 : 0.25);
+
+  bubble.visible = act > 0.01; bubbleMat.uniforms.uI.value = act * 0.42; bubbleMat.uniforms.uT.value = t;
+  wake.visible = wakeP > 0.005; wake.scale.x = Math.max(1, WAKE_LEN * ease(Math.min(wakeP, 1)));
+  bloom.strength = 0.5 + act * 0.45;
+
+  if (tween){
+    tween.t = Math.min(1, tween.t + dt / tween.dur); const e = ease(tween.t);
+    persp.position.lerpVectors(tween.p0, tween.p1, e); ctlP.target.lerpVectors(tween.t0, tween.t1, e);
+    if (tween.t >= 1) tween = null;
+  }
+  (cam === ortho ? ctlO : ctlP).update();
+  if (cam === ortho){
+    const mpp = (ortho.right - ortho.left) / ortho.zoom / W;
+    const nice = [5, 10, 20, 50, 100, 200, 500].find(n => n / mpp >= 70) || 500;
+    sbBar.style.width = (nice / mpp).toFixed(1) + 'px'; sbText.textContent = `${nice} m`;
+  }
+  updateLens();
+  composer.render();
+  labelRenderer.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+
+function resize(){
+  W = Math.max(stage.clientWidth, 1); H = Math.max(stage.clientHeight, 1);
+  renderer.setSize(W, H); composer.setSize(W, H); bloom.setSize(W, H); labelRenderer.setSize(W, H);
+  persp.aspect = W / H; persp.updateProjectionMatrix();
+  starUniforms.uPR.value = renderer.getPixelRatio();
+  const v = VIEWS[viewKey];
+  if (cam === ortho) fitOrtho(v);
+}
+new ResizeObserver(resize).observe(stage);
+
+setView('hero');
+{ const g = perspFor(VIEWS.hero); persp.position.copy(g.pos); ctlP.target.copy(g.tgt); tween = null; }
+frame();
+
+/* ---------- export ---------- */
+const xs = document.getElementById('xstatus'), bPng = document.getElementById('x-png'), bGlb = document.getElementById('x-glb');
+const downloads = {
+  save: async ({ filename, data }) => {
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = filename; link.style.display = 'none';
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  }
+};
+bPng.disabled = false; bGlb.disabled = false;
+xs.textContent = 'GLB 为装配态，单位米，+X 船首。';
+const saveErr = e => {
+  const c = e?.code;
+  xs.textContent = c === 'declined' ? '已取消保存。' : c === 'rate_limited' ? '已有一个保存确认在等待，稍后再试。' : c === 'too_large' ? '文件超出此处的大小上限。' : '保存没有完成，下载功能在当前视图不可用。';
+};
+bPng.addEventListener('click', async () => {
+  composer.render();
+  const blob = await new Promise(r => renderer.domElement.toBlob(r, 'image/png'));
+  try { await downloads.save({ filename: `Q01-${viewKey}.png`, data: blob }); xs.textContent = '已保存 PNG。'; } catch (e) { saveErr(e); }
+});
+bGlb.addEventListener('click', async () => {
+  bGlb.disabled = true; xs.textContent = '正在生成 GLB…';
+  const keep = exp, lv = labels.map(l => l.visible);
+  try {
+    applyExplode(0); labels.forEach(l => l.visible = false);
+    const glb = await new GLTFExporter().parseAsync(ship, { binary: true });
+    applyExplode(keep); labels.forEach((l, i) => l.visible = lv[i]);
+    const zip = new JSZip();
+    zip.file('Q01_Flattener.glb', glb);
+    zip.file('README.txt', [
+      '抚平号 Q-01 曲率光速船 · 原创设计模型',
+      `单位：米。+X 船首，+Y 背部。总长约 ${SIZE.x.toFixed(1)} m，最大径约 ${Math.max(SIZE.y, SIZE.z).toFixed(1)} m。`,
+      '节点按部件编号命名（01_ ~ 15_），与页面“分件”表一致。',
+      '发光部件（环缝、内侧光带、导管细缝、核心赤道环）使用无光照材质，在 Blender 中可改为 Emission，强度 3–8。',
+      '激活态特效（曲率泡、死线、星光偏折）是屏幕空间效果，不在模型内。',
+    ].join('\n'));
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    await downloads.save({ filename: 'Q01-Flattener-model.zip', data: blob });
+    xs.textContent = `已保存模型（${(blob.size / 1048576).toFixed(1)} MB）。`;
+  } catch (e) { applyExplode(keep); labels.forEach((l, i) => l.visible = lv[i]); if (e?.code) saveErr(e); else xs.textContent = '模型生成失败：' + (e?.message || e); }
+  bGlb.disabled = false;
+});
+</script>
